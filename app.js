@@ -254,14 +254,27 @@ function live() { if (form && form.live) $('#live').innerHTML = form.live(vals()
 const need = (ok, m) => { if (!ok) throw new Error(m); };
 const amount = (s, l) => { const n = num(s); need(n >= 0, l + ' isn’t a number'); return r2(n); };
 
+const safeLink = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.includes('.') ? x.href : ''; } catch (e) { return ''; } };
+// Names used before that contain what's being typed, the most recent first.
+function suggest(field) {
+  $('#sheet').querySelectorAll('.sug').forEach(x => { x.innerHTML = ''; });
+  const box = $('#sug-' + field); if (!box) return;
+  const q = el(field).value.trim().toLowerCase(); if (!q) return;
+  const seen = new Map();
+  all('order').sort((a, b) => b.u - a.u).forEach(o => { const k = (o[field] || '').toLowerCase(); if (k.includes(q) && k !== q && !seen.has(k)) seen.set(k, o[field]); });
+  box.innerHTML = [...seen.values()].sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)).slice(0, 5).map(n => `<button type="button" data-act="fill" data-field="${field}" data-id="${esc(n)}">${esc(n)}</button>`).join('');
+}
+
 function orderForm(id) {
   const old = get(id), ms = all('method');
   const o = old || { name: '', buyDate: today(), buyCur: 'EUR', method: ms[0] && ms[0].id, fee: ms[0] ? ms[0].fee : 0, extraCur: 'EUR', taxCur: 'EUR', status: 'stock', sellCur: 'EGP', sellDate: today(), rate: r2(now()) };
   if (o.method && !ms.some(m => m.id === o.method) && db[o.method]) ms.push({ id: o.method, name: 'Removed method' });
-  const read = v => ({ name: v.name, buyer: v.buyer, buyDate: v.buyDate, buy: amount(v.buy, 'Buying price'), buyCur: v.buyCur, method: v.method, fee: amount(v.fee, 'Card fee'), extra: amount(v.extra, 'Other costs'), extraCur: v.extraCur,
+  const read = v => ({ name: v.name, buyer: v.buyer, link: v.link && !/^[a-z]+:/i.test(v.link) ? 'https://' + v.link : v.link, buyDate: v.buyDate, buy: amount(v.buy, 'Buying price'), buyCur: v.buyCur, method: v.method, fee: amount(v.fee, 'Card fee'), extra: amount(v.extra, 'Other costs'), extraCur: v.extraCur,
     tax: amount(v.tax, 'Tax free'), taxCur: v.taxCur, taxIn: v.taxIn, status: v.sold ? 'sold' : 'stock', sell: amount(v.sell, 'Selling price'), sellCur: v.sellCur, sellDate: v.sold ? v.sellDate : '', rate: num(v.rate, true) });
   sheet(old ? 'Edit item' : 'New item',
-    text('name', 'Item', o.name, 'placeholder="Gucci Marmont bag"') + text('buyer', 'Buyer (optional)', o.buyer || '') +
+    text('name', 'Item name', o.name, 'placeholder="Gucci Marmont bag" autocorrect="off"') + '<div class="sug" id="sug-name"></div>' +
+    text('buyer', 'Buyer name', o.buyer || '', 'autocorrect="off" autocapitalize="words"') + '<div class="sug" id="sug-buyer"></div>' +
+    text('link', 'Product link (optional)', o.link || '', 'type="url" inputmode="url" autocapitalize="off" placeholder="https://"') +
     '<h2>Bought</h2>' + money('buy', 'Buying price', o.buy, o.buyCur) +
     pick('method', 'Paid with', ms.map(m => [m.id, m.name]), o.method) + '<div class="two">' + number('fee', 'Card fee %', o.fee) + date('buyDate', 'Date bought', o.buyDate) + '</div>' +
     money('extra', 'Other costs (shipping, customs)', o.extra, o.extraCur) +
@@ -278,7 +291,7 @@ function orderForm(id) {
       },
       save(v) {
         const n = read(v), paid = v.paidNow;
-        need(n.name, 'Give the item a name'); need(n.buy > 0, 'Enter the buying price'); need(n.rate > 0, 'Enter the exchange rate'); need(n.buyDate, 'Choose the date bought');
+        need(n.name, 'Give the item a name'); need(!n.link || safeLink(n.link), 'That product link doesn’t look right'); need(n.buy > 0, 'Enter the buying price'); need(n.rate > 0, 'Enter the exchange rate'); need(n.buyDate, 'Choose the date bought');
         if (paid) n.status = 'sold', n.sellDate = v.sellDate;
         if (n.status === 'sold') { need(n.sell > 0, 'Enter the selling price'); need(n.sellDate, 'Choose the date sold'); }
         const r = put({ ...(old || {}), ...n, t: 'order' });
@@ -292,7 +305,7 @@ function showOrder(id) {
   const o = get(id); if (!o) return close();
   const c = calc(o), ps = pays(id), left = owed(o);
   sheet(esc(o.name), `<div class="card">${line('Bought for', both(c.buy))}${c.fee.egp ? line(`Card fee ${o.fee}%`, both(c.fee)) : ''}${c.extra.egp ? line('Other costs', both(c.extra)) : ''}${c.sell.egp ? line(o.status === 'sold' ? 'Sold for' : 'Asking price', both(c.sell)) + line(o.status === 'sold' ? 'Profit on sale' : 'Expected profit', both(c.base), tone(c.base.egp)) : ''}${o.tax ? line('Tax free' + `<small>${o.taxIn ? 'Received' : 'Not refunded yet'}</small>`, both(c.tax)) : ''}${c.sell.egp ? line('<b>Total profit</b>', `<b>${both(c.profit)}</b>`, tone(c.profit.egp)) : ''}</div>
-  <div class="card">${line('Paid with', esc((db[o.method] || {}).name || 'Removed method'))}${line('Bought', dName(o.buyDate))}${o.status === 'sold' ? line('Sold', dName(o.sellDate)) : ''}${o.buyer ? line('Buyer', esc(o.buyer)) : ''}${line('Exchange rate', '€1 = ' + o.rate.toFixed(2) + ' EGP')}</div>
+  <div class="card">${line('Paid with', esc((db[o.method] || {}).name || 'Removed method'))}${line('Bought', dName(o.buyDate))}${o.status === 'sold' ? line('Sold', dName(o.sellDate)) : ''}${o.buyer ? line('Buyer', esc(o.buyer)) : ''}${safeLink(o.link) ? line('Product', `<a href="${esc(safeLink(o.link))}" target="_blank" rel="noopener noreferrer">Open link</a>`) : ''}${line('Exchange rate', '€1 = ' + o.rate.toFixed(2) + ' EGP')}</div>
   <div class="btns"><button class="btn alt" data-act="order" data-id="${esc(id)}">${o.status === 'sold' ? 'Edit' : 'Edit or mark sold'}</button></div>
   <h2>Buyer payments</h2>${ps.length ? `<div class="list">${ps.map(p => row('source', p.id, `<b>${fmt(p.amount, p.cur)}</b><small>${dName(p.date)} · ${p.where === 'eg' ? 'in Egypt' : 'in Europe'}</small>`, p.where === 'eg' ? 'Where it went ›' : 'Edit ›')).join('')}</div>` : '<div class="card"><span class="mute">No payments yet.</span></div>'}
   ${left ? `<p class="warn" style="margin-top:10px">${fmt(left, o.sellCur)} still to collect</p>` : ''}<div class="btns" style="margin-top:12px"><button class="btn" data-act="pay" data-order="${esc(id)}">Add payment</button></div>`);
@@ -434,8 +447,8 @@ async function importFile(f) {
 }
 function csv() {
   const q = v => '"' + String(v == null ? '' : v).replace(/^[=+@]/, "'$&").replace(/"/g, '""') + '"';
-  const rows = [['Item', 'Buyer', 'Bought', 'Sold', 'Paid with', 'EGP per EUR', 'Buying price', 'Currency', 'Selling price', 'Currency', 'Cost EUR', 'Cost EGP', 'Tax free EUR', 'Tax free received', 'Profit EUR', 'Profit EGP', 'Still owed', 'Currency']];
-  for (const o of all('order')) { const c = calc(o), s = o.status === 'sold'; rows.push([o.name, o.buyer, o.buyDate, o.sellDate, (db[o.method] || {}).name, o.rate, o.buy, o.buyCur, o.sell || '', o.sellCur, r2(c.cost.eur), r2(c.cost.egp), r2(c.tax.eur), o.tax ? (o.taxIn ? 'yes' : 'no') : '', s ? r2(c.profit.eur) : '', s ? r2(c.profit.egp) : '', s ? owed(o) : '', o.sellCur]); }
+  const rows = [['Item', 'Buyer', 'Link', 'Bought', 'Sold', 'Paid with', 'EGP per EUR', 'Buying price', 'Currency', 'Selling price', 'Currency', 'Cost EUR', 'Cost EGP', 'Tax free EUR', 'Tax free received', 'Profit EUR', 'Profit EGP', 'Still owed', 'Currency']];
+  for (const o of all('order')) { const c = calc(o), s = o.status === 'sold'; rows.push([o.name, o.buyer, o.link, o.buyDate, o.sellDate, (db[o.method] || {}).name, o.rate, o.buy, o.buyCur, o.sell || '', o.sellCur, r2(c.cost.eur), r2(c.cost.egp), r2(c.tax.eur), o.tax ? (o.taxIn ? 'yes' : 'no') : '', s ? r2(c.profit.eur) : '', s ? r2(c.profit.egp) : '', s ? owed(o) : '', o.sellCur]); }
   give('luxe-ledger-' + today() + '.csv', 'text/csv', '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n'));
 }
 
@@ -448,6 +461,8 @@ const ACT = {
   alloc: d => allocForm('', d.from, d.to), editalloc: d => allocForm(d.id), bill: d => billForm(d.id), billpay: d => billPay(d.id), method: d => methodForm(d.id), cat: d => catForm(d.id), rate: rateForm,
   save: () => { try { form.save(vals()); } catch (e) { $('#err').textContent = e.message; $('#err').scrollIntoView({ block: 'center' }); } },
   kill: d => { const r = get(d.id), more = r.t === 'order' ? ' Its payments, and what they were assigned to, go too.' : r.t === 'pay' || r.t === 'xfer' ? ' What it was assigned to goes too.' : ''; if (confirm('Delete this?' + more)) { kill(d.id); close(); toast('Deleted'); } },
+  // Picking an item she has sold before brings its link along, unless one is already there.
+  fill: d => { el(d.field).value = d.id; if (d.field === 'name' && !el('link').value) { const o = all('order').filter(x => x.name === d.id && x.link).sort((a, b) => b.u - a.u)[0]; if (o) el('link').value = o.link; } suggest(''); live(); },
   userate: () => { el('rate').value = r2(now()); live(); }, fillegp: () => { const e = num(el('eur').value); if (e > 0) { el('egp').value = Math.round(e * now()); live(); } },
   refresh: async () => { toast('Updating…'); await refresh(true); if (form) rateForm(); toast(failed ? 'Couldn’t reach the rate source' : 'Rate updated'); },
   export: () => give('luxe-ledger-' + today() + '.json', 'application/json', JSON.stringify({ app: 'luxe-ledger', v: 1, db })), import: () => $('#file').click(), csv
@@ -461,7 +476,8 @@ document.addEventListener('change', e => {
   if (form && form.changed) form.changed(e.target.name);
   live();
 });
-document.addEventListener('input', live);
+document.addEventListener('input', e => { live(); if (['name', 'buyer'].includes(e.target.name)) suggest(e.target.name); });
+document.addEventListener('focusin', e => { if (e.target.matches('#sheet input, #sheet select')) suggest(e.target.name); });
 $('#sheet').addEventListener('cancel', e => { e.preventDefault(); close(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 window.addEventListener('online', () => refresh());
