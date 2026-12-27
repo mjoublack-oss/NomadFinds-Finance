@@ -3,7 +3,8 @@
 A small web app for a luxury resale business between Europe and Egypt: profit per item in EUR and EGP, tax free
 refunds, and where the money received in Egypt goes (installments, card repayments, other spending).
 
-Records stay on the phone that entered them. This repository holds only the app: never commit a backup file.
+Records stay on the phone, or, once two phones are connected in Settings, also in a separate **private** repository.
+This repository holds only the app: never commit a backup, a setup file or real figures here.
 
 ## Put it on an iPhone
 1. In this repository: Settings > Pages > Deploy from a branch > `main`, folder `/ (root)`.

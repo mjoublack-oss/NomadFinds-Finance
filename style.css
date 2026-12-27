@@ -69,3 +69,5 @@ label.check{display:flex;align-items:center;gap:12px;color:var(--ink);font-size:
 .sug{border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden;margin:-8px 0 14px}.sug:empty{display:none}
 .sug button{display:block;width:100%;min-height:46px;padding:10px 12px;text-align:left;border-top:1px solid var(--line);overflow-wrap:anywhere}.sug button:first-child{border-top:0}
 a{color:var(--accent)}
+:root{--plan:#b98a2e}.p{background:var(--plan)}h2 small{font-weight:400}section+section{margin-top:12px}
+.move button{width:44px;height:44px;border-radius:10px;background:var(--soft);margin-left:6px;font-size:18px}.move button:disabled{opacity:.35}
