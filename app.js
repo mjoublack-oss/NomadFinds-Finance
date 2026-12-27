@@ -544,7 +544,7 @@ let syncing = false, again = false, syncAt = 0, syncErr = '', isPrivate = '', st
 const api = (path, o) => fetch('https://api.github.com/repos/' + link.repo + path, { cache: 'no-store', ...o, headers: { Authorization: 'Bearer ' + link.token, Accept: 'application/vnd.github+json' } });
 const to64 = t => { let b = ''; new TextEncoder().encode(t).forEach(c => { b += String.fromCharCode(c); }); return btoa(b); };
 const from64 = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, '')), c => c.charCodeAt(0)));
-const why = s => (s === 401 ? 'GitHub refused the token. It may have expired.' : s === 403 ? 'The token can’t write there. It needs Contents: Read and write.' : s === 404 ? 'That repository wasn’t found with this token.' : 'GitHub answered with error ' + s + '.');
+const why = s => (s === 401 ? 'GitHub refused the token. It may have expired.' : s === 403 ? 'The token can’t write there. It needs Contents: Read and write.' : s === 404 ? 'That repository wasn’t found. Check its name, and that the token was given access to it.' : 'GitHub answered with error ' + s + '.');
 function syncSoon() { if (!link.token) return; clearTimeout(st); st = setTimeout(sync, 1500); }
 async function sync() {
   if (!link.token) return false;
@@ -579,10 +579,10 @@ async function sync() {
   return !syncErr;
 }
 function linkForm() {
-  sheet('Use it together', text('me', 'Your name, shown on what you change', link.me || '') + text('repo', 'Private repository', link.repo || '', 'placeholder="owner/repository" autocapitalize="off" autocorrect="off"') + text('token', 'Access token', '', `type="password" autocapitalize="off" placeholder="${link.token ? 'Saved. Leave empty to keep it' : 'github_pat_…'}"`) + '<p class="mute">The token stays on this phone and is sent only to GitHub. Never share it in a chat.</p>', {
+  sheet('Use it together', text('me', 'Your name, shown on what you change', link.me || '') + text('repo', 'Private repository: your GitHub username, a slash, then its name', link.repo || '', 'placeholder="username/my-private-data" autocapitalize="off" autocorrect="off"') + text('token', 'Access token', '', `type="password" autocapitalize="off" placeholder="${link.token ? 'Saved. Leave empty to keep it' : 'github_pat_…'}"`) + '<p class="mute">The token stays on this phone and is sent only to GitHub. Never share it in a chat.</p>', {
     async save(v) {
       const repo = v.repo.replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/*$/, '');
-      need(v.me, 'Enter your name'); need(/^[\w.-]+\/[\w.-]+$/.test(repo), 'Write the repository as owner/repository'); need(v.token || link.token, 'Paste the token');
+      need(v.me, 'Enter your name'); need(/^[\w.-]+\/[\w.-]+$/.test(repo), 'Write your GitHub username, a slash, then the repository’s name'); need(v.token || link.token, 'Paste the token');
       const before = link; link = { me: v.me, repo, token: v.token || link.token }; isPrivate = '';
       $('#err').textContent = 'Connecting…';
       while (syncing) await new Promise(f => setTimeout(f, 100));
