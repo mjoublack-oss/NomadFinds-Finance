@@ -1,4 +1,4 @@
-# Luxe Ledger
+# NomadFinds-Finance
 
 A small web app for a luxury resale business between Europe and Egypt: profit per item in EUR and EGP, tax free
 refunds, and where the money received in Egypt goes (installments, card repayments, other spending).

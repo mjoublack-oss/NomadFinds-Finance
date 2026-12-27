@@ -3,7 +3,7 @@
    so merging a backup from another phone can't bring them back. Nothing leaves the phone. */
 
 // ---------- storage ----------
-const KEY = 'luxe-ledger', RKEY = 'luxe-ledger-rate';
+const KEY = 'nomadfinds-finance', RKEY = 'nomadfinds-finance-rate';
 let canSave = true;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { canSave = false; return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { canSave = false; return false; } };
@@ -436,20 +436,20 @@ const VALID = {
   alloc: r => N(r.egp) && MON.test(r.month), bill: r => N(r.amount) && CUR(r.cur) && N(r.day) && N(r.every) && MON.test(r.start), method: r => N(r.fee), cat: () => true };
 async function importFile(f) {
   try {
-    const j = JSON.parse(await f.text()); need(j.app === 'luxe-ledger' && j.db, 'x');
+    const j = JSON.parse(await f.text()); need(j.app === 'nomadfinds-finance' && j.db, 'x');
     let n = 0, bad = 0;
     for (const [id, r] of Object.entries(j.db)) {
       if (!r || r.id !== id || !TYPES.includes(r.t) || !(r.u >= 0) || !(r.del || VALID[r.t](r))) { bad++; continue; }
       if (!db[id] || r.u > db[id].u) { db[id] = r; n++; }
     }
     save(); draw(); toast(`${n} record${n === 1 ? '' : 's'} updated${bad ? `, ${bad} unreadable skipped` : ''}`);
-  } catch (e) { toast('That isn’t a Luxe Ledger backup'); }
+  } catch (e) { toast('That isn’t a NomadFinds-Finance backup'); }
 }
 function csv() {
   const q = v => '"' + String(v == null ? '' : v).replace(/^[=+@]/, "'$&").replace(/"/g, '""') + '"';
   const rows = [['Item', 'Buyer', 'Link', 'Bought', 'Sold', 'Paid with', 'EGP per EUR', 'Buying price', 'Currency', 'Selling price', 'Currency', 'Cost EUR', 'Cost EGP', 'Tax free EUR', 'Tax free received', 'Profit EUR', 'Profit EGP', 'Still owed', 'Currency']];
   for (const o of all('order')) { const c = calc(o), s = o.status === 'sold'; rows.push([o.name, o.buyer, o.link, o.buyDate, o.sellDate, (db[o.method] || {}).name, o.rate, o.buy, o.buyCur, o.sell || '', o.sellCur, r2(c.cost.eur), r2(c.cost.egp), r2(c.tax.eur), o.tax ? (o.taxIn ? 'yes' : 'no') : '', s ? r2(c.profit.eur) : '', s ? r2(c.profit.egp) : '', s ? owed(o) : '', o.sellCur]); }
-  give('luxe-ledger-' + today() + '.csv', 'text/csv', '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n'));
+  give('nomadfinds-finance-' + today() + '.csv', 'text/csv', '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n'));
 }
 
 // ---------- taps ----------
@@ -465,7 +465,7 @@ const ACT = {
   fill: d => { el(d.field).value = d.id; if (d.field === 'name' && !el('link').value) { const o = all('order').filter(x => x.name === d.id && x.link).sort((a, b) => b.u - a.u)[0]; if (o) el('link').value = o.link; } suggest(''); live(); },
   userate: () => { el('rate').value = r2(now()); live(); }, fillegp: () => { const e = num(el('eur').value); if (e > 0) { el('egp').value = Math.round(e * now()); live(); } },
   refresh: async () => { toast('Updating…'); await refresh(true); if (form) rateForm(); toast(failed ? 'Couldn’t reach the rate source' : 'Rate updated'); },
-  export: () => give('luxe-ledger-' + today() + '.json', 'application/json', JSON.stringify({ app: 'luxe-ledger', v: 1, db })), import: () => $('#file').click(), csv
+  export: () => give('nomadfinds-finance-' + today() + '.json', 'application/json', JSON.stringify({ app: 'nomadfinds-finance', v: 1, db })), import: () => $('#file').click(), csv
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b.dataset); });
 document.addEventListener('change', e => {
